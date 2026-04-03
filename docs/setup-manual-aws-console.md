@@ -272,3 +272,7 @@ http://<ALB-DNS-NAME>
 ```
 
 DNS ALB bisa dilihat di: **EC2** → **Load Balancers** → `cicd-alb` → kolom **DNS name**
+
+
+
+selamat
