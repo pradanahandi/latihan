@@ -1,0 +1,38 @@
+version: 0.0
+os: linux
+files:
+  - source: /
+    destination: /var/www/html
+    overwrite: true
+permissions:
+  - object: /var/www/html
+    pattern: "**"
+    owner: www-data
+    group: www-data
+    mode: "644"
+    type:
+      - file
+  - object: /var/www/html
+    pattern: "**"
+    owner: www-data
+    group: www-data
+    mode: "755"
+    type:
+      - directory
+hooks:
+  BeforeInstall:
+    - location: scripts/before_install.sh
+      timeout: 60
+      runas: root
+  AfterInstall:
+    - location: scripts/after_install.sh
+      timeout: 60
+      runas: root
+  ApplicationStart:
+    - location: scripts/start_server.sh
+      timeout: 30
+      runas: root
+  ValidateService:
+    - location: scripts/validate_service.sh
+      timeout: 30
+      runas: root
