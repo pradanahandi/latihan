@@ -7,6 +7,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
@@ -27,9 +28,11 @@ jobs:
             --exclude ".github/*" \
             --exclude "setup.sh" \
             --exclude "setup-summary.txt" \
-            --exclude "*.pem"
+            --exclude "*.pem" \
+            --exclude "token"
 
           aws s3 cp deploy.zip s3://${{ secrets.S3_BUCKET }}/deploy-${{ github.sha }}.zip
+          echo "✅ Artifact uploaded: deploy-${{ github.sha }}.zip"
 
       - name: Create CodeDeploy deployment
         run: |
@@ -37,16 +40,45 @@ jobs:
             --application-name ${{ secrets.CODEDEPLOY_APP }} \
             --deployment-group-name ${{ secrets.CODEDEPLOY_GROUP }} \
             --s3-location bucket=${{ secrets.S3_BUCKET }},key=deploy-${{ github.sha }}.zip,bundleType=zip \
-            --description "Deploy commit ${{ github.sha }}" \
+            --description "Deploy ${{ github.sha }} by ${{ github.actor }}" \
             --query 'deploymentId' \
             --output text)
 
-          echo "Deployment ID: $DEPLOYMENT_ID"
           echo "DEPLOYMENT_ID=$DEPLOYMENT_ID" >> $GITHUB_ENV
+          echo "Deployment ID: $DEPLOYMENT_ID"
 
-      - name: Wait for deployment to complete
+      - name: Wait for deployment (Blue/Green ~10 menit)
         run: |
-          aws deploy wait deployment-successful \
-            --deployment-id ${{ env.DEPLOYMENT_ID }}
+          echo "Menunggu Green fleet boot + install CodeDeploy agent..."
 
-          echo "✅ Deployment berhasil: ${{ env.DEPLOYMENT_ID }}"
+          # Poll manual karena Blue/Green butuh waktu lebih lama
+          for i in $(seq 1 40); do
+            STATUS=$(aws deploy get-deployment \
+              --deployment-id ${{ env.DEPLOYMENT_ID }} \
+              --query 'deploymentInfo.status' \
+              --output text)
+
+            echo "[$i/40] Status: $STATUS"
+
+            if [ "$STATUS" = "Succeeded" ]; then
+              echo "✅ Deployment berhasil!"
+              exit 0
+            fi
+
+            if [ "$STATUS" = "Failed" ] || [ "$STATUS" = "Stopped" ]; then
+              echo "❌ Deployment $STATUS"
+
+              # Tampilkan detail error
+              aws deploy get-deployment \
+                --deployment-id ${{ env.DEPLOYMENT_ID }} \
+                --query 'deploymentInfo.errorInformation' \
+                --output json
+
+              exit 1
+            fi
+
+            sleep 30
+          done
+
+          echo "❌ Timeout setelah 20 menit"
+          exit 1

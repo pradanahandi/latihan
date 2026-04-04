@@ -1,5 +1,10 @@
 #!/bin/bash
-# Cek nginx berjalan dan HTTP 200
-systemctl is-active --quiet nginx || exit 1
-curl -sf http://localhost/ > /dev/null || exit 1
+set -e
+
+# Tunggu nginx benar-benar ready
+sleep 3
+
+systemctl is-active --quiet nginx || { echo "❌ nginx tidak running"; exit 1; }
+curl -sf --max-time 10 http://localhost/ > /dev/null || { echo "❌ HTTP check gagal"; exit 1; }
+
 echo "✅ Service validated"
