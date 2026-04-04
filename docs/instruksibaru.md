@@ -28,3 +28,5 @@ aws autoscaling describe-auto-scaling-groups \
 
 ssh -i cicd-keypair.pem ubuntu@<PUBLIC_IP> \
   "sudo systemctl status codedeploy-agent"
+
+  
